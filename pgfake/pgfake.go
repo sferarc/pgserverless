@@ -194,7 +194,7 @@ func (f *PG) RequireClientCert(caPEM []byte) {
 	cfg := f.tlsCfg.Clone()
 	cfg.ClientAuth = tls.RequireAndVerifyClientCert
 	cfg.ClientCAs = pool
-	cfg.MaxVersion = tls.VersionTLS12
+	cfg.MaxVersion = tls.VersionTLS12 //nolint:gosec // the test fake caps the version at TLS 1.2 on purpose.
 	f.tlsCfg = cfg
 }
 

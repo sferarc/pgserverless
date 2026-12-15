@@ -298,7 +298,7 @@ func upstreamTLSConfig(up Upstream, host string) *tls.Config {
 	}
 	if up.VerifyCAOnly && up.RootCAs != nil && !up.InsecureSkipVerify {
 		// crypto/tls checks the chain and the name together, so the chain alone is checked in VerifyConnection.
-		cfg.InsecureSkipVerify = true
+		cfg.InsecureSkipVerify = true //nolint:gosec // verify-ca: the chain is checked in VerifyConnection.
 		cfg.VerifyConnection = func(cs tls.ConnectionState) error { return verifyIssuer(cs, up.RootCAs) }
 	}
 	return cfg
