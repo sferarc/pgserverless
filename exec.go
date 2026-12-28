@@ -476,7 +476,6 @@ func rowValues(rows pgx.Rows, descs []pgconn.FieldDescription, m *pgtype.Map, ra
 	for i, d := range descs {
 		values[i] = coerceNeonValue(m, values[i], d.DataTypeOID)
 		if i < len(raw) {
-			values[i] = numericScaleValue(m, values[i], raw[i], d.DataTypeOID, d.Format)
 			values[i] = reshapeArrayValue(m, values[i], raw[i], d.DataTypeOID, d.Format)
 		}
 	}
