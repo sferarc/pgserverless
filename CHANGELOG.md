@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.2
+
+### Patch Changes
+
+- 478e75d: An `int2vector[]` or `oidvector[]` column now comes back as a JSON array of its elements' text instead of one string, like the other array types pgx has no codec for.
+
 ## 0.11.1
 
 ### Patch Changes
