@@ -36,6 +36,11 @@ func WithHTTPMaxResponseBytes(n int64) HTTPOption {
 	return func(h *httpHandler) { h.maxResponseBytes = n }
 }
 
+// WithHTTPBodyReadTimeout is the net/http counterpart of WithBodyReadTimeout.
+func WithHTTPBodyReadTimeout(d time.Duration) HTTPOption {
+	return func(h *httpHandler) { h.bodyTimeout = d }
+}
+
 // WithHTTPCORSOrigins lets pages on origins call POST /sql from a browser. It
 // answers the OPTIONS preflight and marks each response readable, as Neon's
 // proxy does for every origin; "*" allows any origin, which is Neon's setting.

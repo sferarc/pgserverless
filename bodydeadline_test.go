@@ -28,14 +28,14 @@ func bodyDeadlineServers(t *testing.T, upstreamAddr string) map[string]string {
 		up, err := static(c)
 		up.InsecureSkipVerify = true
 		return up, err
-	}, func(h *Handler) { h.bodyTimeout = shortBodyTimeout }).Register(e)
+	}, WithBodyReadTimeout(shortBodyTimeout)).Register(e)
 
 	staticHTTP := StaticHTTPUpstream(upstreamAddr)
 	std := NewHTTPHandler(func(r *http.Request) (Upstream, error) {
 		up, err := staticHTTP(r)
 		up.InsecureSkipVerify = true
 		return up, err
-	}, func(h *httpHandler) { h.bodyTimeout = shortBodyTimeout })
+	}, WithHTTPBodyReadTimeout(shortBodyTimeout))
 
 	addrs := map[string]string{}
 	for name, h := range map[string]http.Handler{"echo": e, "net/http": std} {

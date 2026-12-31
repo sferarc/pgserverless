@@ -175,6 +175,12 @@ func WithMaxResponseBytes(n int64) Option {
 	return func(h *Handler) { h.maxResponseBytes = n }
 }
 
+// WithBodyReadTimeout sets how long POST /sql waits for its request body once
+// the headers have arrived. Zero or less keeps the default of 30 seconds.
+func WithBodyReadTimeout(d time.Duration) Option {
+	return func(h *Handler) { h.bodyTimeout = d }
+}
+
 // Handler serves both transports: the HTTP (fetch) transport at POST /sql, and
 // the WebSocket tunnel at GET /v2.
 //
