@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1
+
+### Patch Changes
+
+- 5804d6a: `WithBodyReadTimeout` and `WithHTTPBodyReadTimeout` set how long POST /sql waits for its request body, so a host that sets its own read deadline is no longer reset to the fixed 30 seconds.
+
 ## 0.11.0
 
 ### Minor Changes
