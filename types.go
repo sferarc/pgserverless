@@ -972,6 +972,8 @@ func uuidString(v any) (string, bool) {
 var codeclessArrayElemOID = map[uint32]uint32{
 	oidMoneyArray:    oidMoney,
 	oidMacaddr8Array: oidMacaddr8,
+	1006:             22,   // int2vector
+	1013:             30,   // oidvector
 	1270:             1266, // timetz
 	2201:             1790, // refcursor
 	1008:             24,   // regproc
