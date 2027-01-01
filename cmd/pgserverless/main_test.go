@@ -1047,3 +1047,16 @@ func TestServeAnswersOverTLSWithTheCertificate(t *testing.T) {
 		}
 	}
 }
+
+func TestMaxConnections(t *testing.T) {
+	for in, want := range map[string]int{"": 0, " 5 ": 5, "1": 1} {
+		if got, err := maxConnections(in); err != nil || got != want {
+			t.Errorf("%q: got %d, %v, want %d", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"0", "-1", "ten", "1.5"} {
+		if _, err := maxConnections(in); err == nil {
+			t.Errorf("%q: want an error", in)
+		}
+	}
+}

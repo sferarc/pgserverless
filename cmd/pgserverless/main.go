@@ -14,6 +14,7 @@
 // WebSocket upgrades are accepted, and a loopback listener refuses a Host
 // that is not a loopback name. PGSERVERLESS_LOG_LEVEL is debug, info (the default), warn or error,
 // and PGSERVERLESS_LOG_FORMAT is text (the default) or json.
+// PGSERVERLESS_MAX_CONNECTIONS caps the upstream connections held at once; unset, there is no cap.
 // PGSERVERLESS_TLS_CERT and PGSERVERLESS_TLS_KEY, PEM files set together, make
 // it serve HTTPS and WSS instead of plain HTTP; they do not replace the token.
 package main
@@ -33,6 +34,7 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -97,7 +99,11 @@ func run() error {
 		admitHTTP, admitWS = guardBrowsers(isLoopback(addr), origins, admitHTTP, admitWS)
 	}
 	tunnels := &pgserverless.Tunnels{}
-	mux := newMux(admitHTTP, admitWS, origins, tunnels)
+	maxConns, err := maxConnections(os.Getenv("PGSERVERLESS_MAX_CONNECTIONS"))
+	if err != nil {
+		return err
+	}
+	mux := newMux(admitHTTP, admitWS, origins, tunnels, pgserverless.WithHTTPConnectionLimit(maxConns))
 	requestCtx, cancelRequests := context.WithCancel(context.Background())
 	defer cancelRequests()
 	srv := newServer(requestCtx, addr, mux, idleTimeout)
@@ -229,15 +235,15 @@ func httpAdmission(db *pgserverless.ConnInfo, tls upstreamTLS) pgserverless.HTTP
 	}
 }
 
-func newMux(admitHTTP, admitWS pgserverless.HTTPAdmission, origins []string, tunnels *pgserverless.Tunnels) *http.ServeMux {
+func newMux(admitHTTP, admitWS pgserverless.HTTPAdmission, origins []string, tunnels *pgserverless.Tunnels, extra ...pgserverless.HTTPOption) *http.ServeMux {
 	mux := http.NewServeMux()
-	mux.Handle("/", pgserverless.NewHTTPHandler(
-		admitHTTP,
+	opts := append([]pgserverless.HTTPOption{
 		pgserverless.WithHTTPWebSocketAdmission(admitWS),
 		pgserverless.WithHTTPMaxResponseBytes(pgserverless.MaxResponseBytes),
 		pgserverless.WithHTTPCORSOrigins(origins...),
 		pgserverless.WithHTTPTunnels(tunnels),
-	))
+	}, extra...)
+	mux.Handle("/", pgserverless.NewHTTPHandler(admitHTTP, opts...))
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte("{\"status\":\"ok\"}\n"))
@@ -424,6 +430,19 @@ func splitOrigins(s string) []string {
 // allowRemote also reads PGSERVERLESS_ALLOW_UNAUTHENTICATED, the older spelling, so deployments that set it keep starting.
 func allowRemote() bool {
 	return os.Getenv("PGSERVERLESS_ALLOW_REMOTE") == "true" || os.Getenv("PGSERVERLESS_ALLOW_UNAUTHENTICATED") == "true"
+}
+
+// maxConnections reads PGSERVERLESS_MAX_CONNECTIONS; empty means no limit, which is zero.
+func maxConnections(s string) (int, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 1 {
+		return 0, fmt.Errorf("PGSERVERLESS_MAX_CONNECTIONS must be a positive integer, got %q", s)
+	}
+	return n, nil
 }
 
 func logLevel(s string) (slog.Level, error) {

@@ -60,6 +60,7 @@ type httpHandler struct {
 	bodyTimeout      time.Duration
 	writeTimeout     time.Duration
 	tunnels          *Tunnels
+	connLimit        connLimit
 }
 
 // NewHTTPHandler returns an http.Handler serving POST /sql and GET /v2, with
@@ -82,7 +83,7 @@ func NewHTTPHandler(admit HTTPAdmission, opts ...HTTPOption) http.Handler {
 
 func (h *httpHandler) query(w http.ResponseWriter, r *http.Request) {
 	allowOrigin(w, r, h.corsOrigins)
-	serveSQL(w, r, func() (Upstream, error) { return h.admit(r) }, h.dialErrorFor(r), h.countStatements, h.maxResponseBytes, h.bodyTimeout, h.writeTimeout)
+	serveSQL(w, r, func() (Upstream, error) { return h.admit(r) }, h.dialErrorFor(r), h.countStatements, h.maxResponseBytes, h.bodyTimeout, h.writeTimeout, h.connLimit)
 }
 
 func (h *httpHandler) upgrade(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +96,7 @@ func (h *httpHandler) upgrade(w http.ResponseWriter, r *http.Request) {
 	if admit == nil {
 		admit = h.admit
 	}
-	serveWebSocket(w, r, func() (Upstream, error) { return admit(r) }, h.dialErrorFor(r), h.startupTimeout, h.tunnels)
+	serveWebSocket(w, r, func() (Upstream, error) { return admit(r) }, h.dialErrorFor(r), h.startupTimeout, h.tunnels, h.connLimit)
 }
 
 func (h *httpHandler) dialErrorFor(r *http.Request) func(error) {

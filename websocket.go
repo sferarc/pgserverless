@@ -129,13 +129,13 @@ func (h *Handler) Upgrade(c echo.Context) error {
 	if admit == nil {
 		admit = h.admit
 	}
-	serveWebSocket(c.Response(), c.Request(), func() (Upstream, error) { return admit(c) }, h.dialErrorFor(c), h.startupTimeout, nil)
+	serveWebSocket(c.Response(), c.Request(), func() (Upstream, error) { return admit(c) }, h.dialErrorFor(c), h.startupTimeout, nil, h.connLimit)
 	return nil
 }
 
 // serveWebSocket is the transport-independent core of GET /v2.
 // A zero startupWait allows startupTimeout, and a nil tunnels tracks nothing.
-func serveWebSocket(w http.ResponseWriter, r *http.Request, admit func() (Upstream, error), onDialError func(error), startupWait time.Duration, tunnels *Tunnels) {
+func serveWebSocket(w http.ResponseWriter, r *http.Request, admit func() (Upstream, error), onDialError func(error), startupWait time.Duration, tunnels *Tunnels, limit connLimit) {
 	ctx := r.Context()
 	requestID := setRequestID(w)
 
@@ -180,6 +180,16 @@ func serveWebSocket(w http.ResponseWriter, r *http.Request, admit func() (Upstre
 		return
 	}
 	_ = client.SetReadDeadline(time.Time{})
+
+	// PostgreSQL counts no CancelRequest against max_connections, so a cancel still lands while the ceiling is full.
+	if !cancel {
+		if !limit.tryAcquire() {
+			_, _ = client.Write(tooManyConnections)
+			_ = ws.Close(websocket.StatusTryAgainLater, "too many connections")
+			return
+		}
+		defer limit.release()
+	}
 
 	server, err := dialUpstreamRaw(ctx, up)
 	if err != nil {

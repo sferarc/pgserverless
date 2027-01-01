@@ -195,6 +195,7 @@ type Handler struct {
 	startupTimeout   time.Duration
 	bodyTimeout      time.Duration
 	writeTimeout     time.Duration
+	connLimit        connLimit
 }
 
 // NewHandler returns a Handler that admits requests through admit.
@@ -326,7 +327,7 @@ func verifyIssuer(cs tls.ConnectionState, roots *x509.CertPool) error {
 // Query handles one serverless HTTP SQL request: single statement or batch,
 // object or array rows, native or raw-text values.
 func (h *Handler) Query(c echo.Context) error {
-	serveSQL(c.Response(), c.Request(), func() (Upstream, error) { return h.admit(c) }, h.dialErrorFor(c), h.countStatements, h.maxResponseBytes, h.bodyTimeout, h.writeTimeout)
+	serveSQL(c.Response(), c.Request(), func() (Upstream, error) { return h.admit(c) }, h.dialErrorFor(c), h.countStatements, h.maxResponseBytes, h.bodyTimeout, h.writeTimeout, h.connLimit)
 	return nil
 }
 
@@ -338,7 +339,7 @@ func (h *Handler) dialErrorFor(c echo.Context) func(error) {
 }
 
 // serveSQL is the transport-independent core of POST /sql.
-func serveSQL(w http.ResponseWriter, r *http.Request, admit func() (Upstream, error), onDialError func(error), count func(string) (int, error), maxResponse int64, bodyTimeout, writeTimeout time.Duration) {
+func serveSQL(w http.ResponseWriter, r *http.Request, admit func() (Upstream, error), onDialError func(error), count func(string) (int, error), maxResponse int64, bodyTimeout, writeTimeout time.Duration, limit connLimit) {
 	requestID := setRequestID(w)
 	r.Body = http.MaxBytesReader(w, r.Body, MaxRequestBodyBytes)
 	limitBodyRead(w, r, bodyTimeout)
@@ -389,8 +390,13 @@ func serveSQL(w http.ResponseWriter, r *http.Request, admit func() (Upstream, er
 	case rawText:
 		mode = pgx.QueryExecModeExec
 	}
+	if !limit.acquire(queryCtx) {
+		writeTooManyConnections(w)
+		return
+	}
 	conn, err := dial(queryCtx, up, mode)
 	if err != nil {
+		limit.release()
 		if onDialError != nil {
 			onDialError(err)
 		}
@@ -398,9 +404,10 @@ func serveSQL(w http.ResponseWriter, r *http.Request, admit func() (Upstream, er
 		writeDialError(w, err)
 		return
 	}
-	// Deferred in this order, the connection closes before the held response is sent.
+	// Deferred in this order, the connection closes and its slot is free before the held response is sent to a reader that may stall.
 	held := newHeldResponse()
 	defer held.sendTo(w, writeTimeout)
+	defer limit.release()
 	defer conn.Close(context.Background())
 	w = held
 
