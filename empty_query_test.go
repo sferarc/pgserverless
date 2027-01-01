@@ -165,7 +165,7 @@ func TestConformance_Governed_EmptyQuery(t *testing.T) {
 			assert.JSONEq(t, emptyArrayResult, string(got))
 		}
 		assert.Equal(t, []any{[]any{"2"}}, resp.Results[1].Rows)
-		assert.Equal(t, []string{"\nSELECT 2 AS n\n"}, pg.SimpleSQL()[before:])
+		assert.Equal(t, []string{"\nSELECT 2 AS n"}, pg.SimpleSQL()[before:])
 	})
 
 	t.Run("batch item with params", func(t *testing.T) {

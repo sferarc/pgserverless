@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.3
+
+### Patch Changes
+
+- ee832d8: A simple-protocol batch no longer sends a blank line before each `;`: pgx already writes the newline that stops a trailing `--` comment from swallowing the next item, so the batch pad is dropped.
+
 ## 0.11.2
 
 ### Patch Changes
