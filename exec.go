@@ -104,8 +104,8 @@ func executeBatchPipeline(w http.ResponseWriter, conn *pgx.Conn, ctx context.Con
 // joins with ';', so a policy proxy still sees and brackets the whole batch
 // itself; only transaction characteristics or a response cap add BEGIN. Each
 // item must be at most one complete statement, an item with none is answered
-// without being sent. pgx v5.13 and later write "\n;" between items, so a trailing
-// -- comment cannot swallow the ';'; go.mod.mirror pins pgx to at least that.
+// without being sent, and a newline on both sides of every ';' keeps a trailing
+// -- comment from swallowing the next item.
 func executeBatchSimple(w http.ResponseWriter, conn *pgx.Conn, ctx context.Context, queries []QueryItem, count func(string) (int, error), arrayMode bool, opts txnOptions, budget *responseBudget) {
 	// executeBatchTxn queues BEGIN before the items and may queue COMMIT after them.
 	txn := !opts.isDefault() || budget.capped()
@@ -122,6 +122,9 @@ func executeBatchSimple(w http.ResponseWriter, conn *pgx.Conn, ctx context.Conte
 		}
 		if i > 0 || txn {
 			q.Query = "\n" + q.Query
+		}
+		if i < len(queries)-1 || txn {
+			q.Query += "\n"
 		}
 		joined[i] = q
 	}
