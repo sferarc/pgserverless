@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0
+
+### Minor Changes
+
+- 8e06fab: A handler can bound the upstream connections it holds at once with `WithConnectionLimit` or `WithHTTPConnectionLimit`, and `cmd/pgserverless` reads the bound from `PGSERVERLESS_MAX_CONNECTIONS`. A `POST /sql` with no free slot answers 503 with code 53300 once its query budget runs out, and frees its slot when its connection closes rather than after a slow reader takes the response. A tunnel takes a slot after its startup message and, with none free, gets a FATAL 53300 ErrorResponse as PostgreSQL sends past `max_connections`; a cancel tunnel needs no slot.
+
 ## 0.11.3
 
 ### Patch Changes
